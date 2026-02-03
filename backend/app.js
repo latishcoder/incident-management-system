@@ -14,10 +14,8 @@ app.use(express.json()); // 🔥 REQUIRED
 app.use("/api/auth", authRoutes);
 app.use("/api/auth/me", authRoutes);
 app.use("/api/auth/incidents", incidentRoutes);
-app.use((req, res, next) => {
-  console.log("HIT:", req.method, req.url);
-  next();
-});
+app.use("/api/incidents", incidentRoutes);
+
 
 // test route
 app.get("/health", (req, res) => {

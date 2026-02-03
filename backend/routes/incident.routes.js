@@ -3,7 +3,7 @@ import { authenticate } from "../middleware/auth.middleware.js";
 import { authorizeRoles } from "../middleware/role.middleware.js";
 import {
   createIncident,
-  updateIncidentStatus, getIncidentLogs,
+  updateIncidentStatus, getIncidentLogs, listIncidents, dashboardMetrics
 } from "../controllers/incident.controller.js";
 
 const router = express.Router();
@@ -30,4 +30,20 @@ router.get(
   authorizeRoles("ENGINEER", "MANAGER", "ADMIN"),
   getIncidentLogs
 );
+
+router.get(
+  "/",
+  authenticate,
+  authorizeRoles("ENGINEER", "MANAGER", "ADMIN"),
+  listIncidents
+);
+
+router.get(
+  "/dashboard",
+  authenticate,
+  authorizeRoles("ENGINEER", "MANAGER", "ADMIN"),
+  dashboardMetrics
+);
+
+
 export default router;

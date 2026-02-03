@@ -1,4 +1,5 @@
 import { Incident, IncidentLog } from "../models/index.js";
+import router from "../routes/auth.routes.js";
 
 export const createIncident = async (req, res, next) => {
   try {
@@ -124,3 +125,74 @@ export const getIncidentLogs = async (req, res, next) => {
     next(err);
   }
 };
+
+export const listIncidents = async (req, res, next) => {
+  try {
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 10;
+    const skip = (page - 1) * limit;
+
+    const filters = {};
+    if (req.query.status) filters.status = req.query.status;
+    if (req.query.severity) filters.severity = req.query.severity;
+
+    const incidents = await Incident.find(filters)
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .populate("createdBy", "name role");
+
+    const total = await Incident.countDocuments(filters);
+
+    res.json({
+      page,
+      limit,
+      total,
+      incidents,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const dashboardMetrics = async (req, res, next) => {
+  try {
+    const totalOpen = await Incident.countDocuments({
+      status: { $ne: "CLOSED" },
+    });
+
+    const bySeverity = await Incident.aggregate([
+      {
+        $group: {
+          _id: "$severity",
+          count: { $sum: 1 },
+        },
+      },
+    ]);
+
+    const avgResolution = await Incident.aggregate([
+      {
+        $match: { resolvedAt: { $ne: null } },
+      },
+      {
+        $group: {
+          _id: null,
+          avgTime: {
+            $avg: {
+              $subtract: ["$resolvedAt", "$createdAt"],
+            },
+          },
+        },
+      },
+    ]);
+
+    res.json({
+      totalOpen,
+      bySeverity,
+      avgResolutionTimeMs: avgResolution[0]?.avgTime || 0,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
