@@ -1,6 +1,6 @@
 import { Incident, IncidentLog } from "../models/index.js";
-import router from "../routes/auth.routes.js";
 
+/* ===================== CREATE INCIDENT ===================== */
 export const createIncident = async (req, res, next) => {
   try {
     const { title, description, severity } = req.body;
@@ -16,8 +16,9 @@ export const createIncident = async (req, res, next) => {
       createdBy: req.user.id,
     });
 
+    // ✅ FIXED: use `incident`, not `incidentId`
     await IncidentLog.create({
-      incidentId: incident._id,
+      incident: incident._id,
       action: "INCIDENT_CREATED",
       newValue: {
         status: incident.status,
@@ -32,6 +33,7 @@ export const createIncident = async (req, res, next) => {
   }
 };
 
+/* ===================== UPDATE INCIDENT STATUS ===================== */
 export const updateIncidentStatus = async (req, res, next) => {
   try {
     const { status, comment, resolutionSummary } = req.body;
@@ -40,7 +42,6 @@ export const updateIncidentStatus = async (req, res, next) => {
     const allowedStatuses = [
       "OPEN",
       "INVESTIGATING",
-      "MITIGATED",
       "RESOLVED",
       "CLOSED",
     ];
@@ -80,14 +81,12 @@ export const updateIncidentStatus = async (req, res, next) => {
     if (resolutionSummary) {
       incident.resolutionSummary = resolutionSummary;
     }
-    if (status === "RESOLVED") {
-      incident.resolvedAt = new Date();
-    }
 
     await incident.save();
 
+    // ✅ FIXED: correct field name
     await IncidentLog.create({
-      incidentId: incident._id,
+      incident: incident._id,
       action: "STATUS_UPDATED",
       previousValue: { status: previousStatus },
       newValue: { status },
@@ -101,8 +100,7 @@ export const updateIncidentStatus = async (req, res, next) => {
   }
 };
 
-
-
+/* ===================== GET INCIDENT LOGS ===================== */
 export const getIncidentLogs = async (req, res, next) => {
   try {
     const incidentId = req.params.id;
@@ -112,9 +110,10 @@ export const getIncidentLogs = async (req, res, next) => {
       return res.status(404).json({ message: "Incident not found" });
     }
 
-    const logs = await IncidentLog.find({ incidentId })
+    // ✅ FIXED: query by `incident`
+    const logs = await IncidentLog.find({ incident: incidentId })
       .populate("performedBy", "name role")
-      .sort({ createdAt: 1 }); // oldest → newest
+      .sort({ createdAt: 1 });
 
     res.json({
       incidentId,
@@ -126,6 +125,7 @@ export const getIncidentLogs = async (req, res, next) => {
   }
 };
 
+/* ===================== LIST INCIDENTS ===================== */
 export const listIncidents = async (req, res, next) => {
   try {
     const page = parseInt(req.query.page) || 1;
@@ -155,6 +155,7 @@ export const listIncidents = async (req, res, next) => {
   }
 };
 
+/* ===================== DASHBOARD METRICS ===================== */
 export const dashboardMetrics = async (req, res, next) => {
   try {
     const totalOpen = await Incident.countDocuments({
@@ -195,4 +196,3 @@ export const dashboardMetrics = async (req, res, next) => {
     next(err);
   }
 };
-
